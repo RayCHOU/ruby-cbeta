@@ -32,9 +32,13 @@ gem push cbeta-X.Y.Z.gem
 
 ### Identifier 正則（改動時最需要小心的地方）
 
-`CBETA::CANON` 與 `CBETA::WORK_PART` 是 alternation，**本身已包在 non-capturing group 裡**。插值到 regexp 時不要再包一層 group；要取出藏經 ID 才用 capturing group 包在外面。若拿掉 non-capturing group，`^`/`$` 只會綁到第一個/最後一個選項，雙字母藏經編號（CC DA GA GB LC TX YP ZS ZW）會退化成「任意位置比對」。`test/test_cbeta.rb` 的 `CanonRegexpTest` 就是釘住這件事的迴歸測試。
+`CBETA::CANON` 與 `CBETA::WORK_PART` 是 alternation，**本身已包在 non-capturing group 裡**。插值到 regexp 時不要再包一層 group；要取出藏經 ID 才用 capturing group 包在外面。若拿掉 non-capturing group，`^`/`$` 只會綁到第一個/最後一個選項，雙字母藏經編號（CC DA GA GB HC LC TX YP ZS ZW）會退化成「任意位置比對」。`test/test_cbeta.rb` 的 `CanonRegexpTest` 就是釘住這件事的迴歸測試。
 
-CBETA 的識別字階層：藏經 ID（`T`、`GA`）→ 冊號 vol（`T01`、`GA009`，部分藏經是三碼，見 `VOL3`）→ 典籍編號 work（`T0001`、`ZWa073`）→ XML 主檔名（`T01n0001`）→ 行首資訊 linehead（`T01n0001_p0001a01`）。`lib/cbeta.rb` 提供各層之間互轉的 class methods。
+CBETA 的識別字階層：藏經 ID（`T`、`GA`）→ 冊號 vol（`T01`、`GA009`，部分藏經是三碼，見 `VOL3`）→ 典籍編號 work（`T0001`、`ZWa073`；《海潮音》`HC` 是五碼 `HC00001`）→ XML 主檔名（`T01n0001`）→ 行首資訊 linehead（`T01n0001_p0001a01`）。`lib/cbeta.rb` 提供各層之間互轉的 class methods。
+
+行首資訊格式：CBETA 2027.R1 起經號與頁碼之間一律加底線（`T02n0142a_p0863c17`），之前經號以英文字母結尾時不加（`T02n0142ap0863c17`）。接受行首資訊的函式新舊格式都要能接受；`CBETA.get_linehead` 預設輸出舊格式，`unified: true` 才輸出新格式。
+
+`HC` 在 `SORT_ORDER` 暫列最後（第 27 個，排序碼是 `'['` 而非英文字母），`canons.csv` 只有 `id`、`chinese_name`，正式排序與其他欄位待 CBETA 確認。
 
 特例散落在 `lib/cbeta.rb`，改邏輯時要留意：`T0220`（大般若經，跨多冊多檔，一律歸併為 `T0220`）、`work_juan_vol_range` / `juan_across_vol`（`GA0037`、`L1557`、`X0714` 有卷跨冊）。
 
