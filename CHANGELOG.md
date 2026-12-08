@@ -6,6 +6,20 @@
 
 3.6.13 以前的版本請參考 git log。
 
+## 4.4.0 (2026-12-08)
+
+缺字資料：未變更（CBETA 2026.R2）；`Gaiji#to_s` 輸出與 4.3.1 相同
+
+配合 CBETA 2026-11-26 會議決議（自 CBETA 2027.R1 資料起生效）：行首資訊的經號與頁碼之間一律加底線；新增《海潮音》藏經 HC，經號五碼。
+
+- 新增藏經 ID `HC`（海潮音）：加入 `CBETA::CANON`、`SORT_ORDER`（暫列最後，正式順序待 CBETA 確認）、`lib/data/canons.csv`（目前只有 `id`、`chinese_name`，其餘欄位待補）。冊號為二碼（`HC01`）。
+  - `SORT_ORDER` 原有 26 個藏經，HC 為第 27 個，`get_sort_order_from_canon_id('HC')` 回傳 `'['`（`'Z'` 的下一個字元），不是英文字母。
+- `CBETA::WORK_PART` 接受五碼數字經號（例如 `HC00001`）。此規則不限 HC，因此 `WORK_ID` 也會接受 `T00011` 這類五碼經號。
+- `CBETA.get_linehead` 新增 `unified:` 參數：`unified: true` 時一律加底線（`T25n1510a_p0757b29`）；預設 `false` 維持舊格式（`T25n1510ap0757b29`）。
+- `CBETA.linehead_to_s` 同時接受新舊兩種格式（舊版遇到 `T02n0142ap0863c17` 會回傳 nil）。
+- `CBETA::BMToText` 的行首解析改用 `BASENAME`，支援有無底線及五碼經號；藏經 ID 改由 `get_canon_from_vol` 取得（原本只取第一個字元）。
+- 修正 `CharCount`、`CharFrequency` 以典籍分組時，雙字母藏經（GA、ZS…）無法由檔名取得典籍編號。
+
 ## 4.3.1 (2026-11-05)
 
 缺字資料：未變更（CBETA 2026.R2）；`Gaiji#to_s` 輸出與 4.3.0 相同

@@ -13,18 +13,21 @@ class CBETA
   #   正確: /\A#{CBETA::CANON}\z/
   #   多餘: /\A(?:#{CBETA::CANON})\z/
   # 若需要取出藏經 ID, 才用 capturing group 包起來: /^(#{CBETA::CANON})/
-  CANON = '(?:CC|DA|GA|GB|LC|TX|YP|ZS|ZW|[A-Z])'
-  SORT_ORDER = %w(T X A K S F C D U P J L G M N ZS I ZW B GA GB Y LC TX YP CC)
+  CANON = '(?:CC|DA|GA|GB|HC|LC|TX|YP|ZS|ZW|[A-Z])'
+  SORT_ORDER = %w(T X A K S F C D U P J L G M N ZS I ZW B GA GB Y LC TX YP CC HC)
   VOL3 = %w[A CC C G GA GB L M P U]
   DATA = File.join(File.dirname(__FILE__), 'data')
   PUNCS = ',.()[] 。‧．，、；？！：︰／（）「」『』《》＜＞〈〉〔〕［］【】〖〗〃…—─　～│┬▆△＊＋－＝'
 
   # 經號 (不含 Canon ID):
   #   四碼數字 T0001
+  #   五碼數字 HC00001（《海潮音》，CBETA 2027.R1 起）
   #   四碼數字 + 英文字母 T0150A, T0128a
   #   英文字母 + 三碼數字 JA041, ZWa073
   # 與 CANON 一樣已自帶 non-capturing group。
-  WORK_PART = '(?:\d{4}[a-zA-Z]?|[ABa]\d{3})'
+  # 注意 \d{4,5} 必須是一個 quantifier，若寫成 \d{4}|\d{5} 的 alternation，
+  # 後面接 .* 時會先比到四碼就成功，把 00001 截成 0000。
+  WORK_PART = '(?:\d{4,5}[a-zA-Z]?|[ABa]\d{3})'
 
   # XML file 主檔名
   # GA010n0009
@@ -59,8 +62,15 @@ class CBETA
   
   # @param file_basename[String] XML檔主檔名, 例如 "T01n0001" 或 "T25n1510a"
   # @param lb[String] 例如 "0001a01" 或 "0757b29"
+  # @param unified [Boolean] 是否採用 CBETA 2027.R1 起的統一格式：
+  #   不論經號結尾是否為英文字母，經號與頁碼之間一律加底線。
+  #   預設 false（舊格式：經號以英文字母結尾時不加底線），以維持向下相容。
   # @return [String] CBETA 行首資訊，例如 "T01n0001_p0001a01" 或 "T25n1510ap0757b29"
-  def self.get_linehead(file_basename, lb)
+  #
+  # @example
+  #   CBETA.get_linehead('T25n1510a', '0757b29')                 # => "T25n1510ap0757b29"
+  #   CBETA.get_linehead('T25n1510a', '0757b29', unified: true)  # => "T25n1510a_p0757b29"
+  def self.get_linehead(file_basename, lb, unified: false)
     return nil if file_basename.nil?
     
     if file_basename.match(/^(T\d\dn0220)/)
@@ -68,7 +78,7 @@ class CBETA
     else
       r = file_basename
     end
-    r += '_' if r.match(/\d$/)
+    r += '_' if unified || r.match(/\d$/)
     r += 'p' + lb
     r
   end
@@ -83,7 +93,8 @@ class CBETA
   end
 
   # 由 行首資訊 取得 典籍編號
-  # @param linehead[String] CBETA 行首資訊，例如 "T01n0001_p0001a01" 或 "T25n1510ap0757b29"
+  # @param linehead[String] CBETA 行首資訊，例如 "T01n0001_p0001a01"、"T25n1510ap0757b29"（舊格式）
+  #   或 "T25n1510a_p0757b29"（2027.R1 起的格式）
   # @return [String] 典籍編號，例如 "T0001" 或 "T1510a"
   def self.get_work_id_from_linehead(linehead)
     linehead.sub(/^(#{CANON})\d{2,3}n(#{WORK_PART}).*$/, '\1\2')
@@ -179,14 +190,15 @@ class CBETA
   
   # 將行首資訊轉為引用格式
   #
-  # @param linehead [String] 行首資訊, 例如：T85n2838_p1291a03
+  # @param linehead [String] 行首資訊, 例如：T85n2838_p1291a03。
+  #   經號以英文字母結尾時，舊格式（T02n0142ap0863c17）與 2027.R1 起的格式（T02n0142a_p0863c17）都接受。
   # @return [String] 引用格式的出處資訊，例如：T85, no. 2838, p. 1291, a03
   # 
   # @example
   #   CBETA.linehead_to_s('T85n2838_p1291a03')
   #   # return "T85, no. 2838, p. 1291, a03"
   def self.linehead_to_s(linehead)
-    linehead.match(/^(#{CANON}\d+)n(.*)_p(\d+)([a-z]\d+)$/) {
+    linehead.match(/^(#{CANON}\d+)n(#{WORK_PART})_?p(\d+)([a-z]\d+)$/) {
       return "#{$1}, no. #{$2}, p. #{$3}, #{$4}"
     }
     nil

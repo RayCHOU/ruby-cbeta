@@ -20,7 +20,7 @@ end
 
 # CANON / WORK_PART 是 alternation, 必須自帶 non-capturing group,
 # 否則插值後 ^ 只綁第一個選項、$ 只綁最後一個選項,
-# 雙字母藏經編號 (CC, DA, GA, GB, LC, TX, YP, ZS, ZW) 會變成「任意位置比對」。
+# 雙字母藏經編號 (CC, DA, GA, GB, HC, LC, TX, YP, ZS, ZW) 會變成「任意位置比對」。
 class CanonRegexpTest < Minitest::Test
   def test_canon_id
     CBETA::SORT_ORDER.each do |canon|
@@ -42,13 +42,13 @@ class CanonRegexpTest < Minitest::Test
   end
 
   def test_work_id
-    %w[T0001 T0150A T0128a JA041 JB271 ZWa073 ZS0001 GA0008].each do |s|
+    %w[T0001 T0150A T0128a JA041 JB271 ZWa073 ZS0001 GA0008 HC00001].each do |s|
       assert_match(CBETA::WORK_ID, s, "#{s} 應該是合法的典籍編號")
     end
   end
 
   def test_work_id_not_matching_substring
-    ['T', 'ZS', 'ZS0001 正史佛教資料類編', 'abcZWdef', 'T00011'].each do |s|
+    ['T', 'ZS', 'ZS0001 正史佛教資料類編', 'abcZWdef', 'T000111'].each do |s|
       refute_match(CBETA::WORK_ID, s, "#{s.inspect} 不應該被視為典籍編號")
     end
   end
@@ -74,6 +74,53 @@ class CanonRegexpTest < Minitest::Test
     assert_equal 'ZW', CBETA.get_canon_id_from_linehead('ZW12n0101_p0001a01')
     assert_equal 'GA', CBETA.get_canon_from_vol('GA009')
     assert_equal 'T', CBETA.get_canon_id_from_work_id('T0001')
+    assert_equal 'HC', CBETA.get_canon_id_from_linehead('HC01n00001_p0001a01')
+    assert_equal 'HC', CBETA.get_canon_id_from_work_id('HC00001')
+  end
+end
+
+# CBETA 2026-11-26 會議決議（2027.R1 起生效）：
+# 行首資訊經號與頁碼之間一律加底線；新增《海潮音》HC，經號五碼。
+# 接受行首資訊的地方，新舊格式都要能接受。
+class LineheadFormatTest < Minitest::Test
+  def test_get_linehead
+    assert_equal 'T01n0001_p0001a01', CBETA.get_linehead('T01n0001', '0001a01')
+    assert_equal 'T25n1510ap0757b29', CBETA.get_linehead('T25n1510a', '0757b29')
+    assert_equal 'T01n0001_p0001a01', CBETA.get_linehead('T01n0001', '0001a01', unified: true)
+    assert_equal 'T25n1510a_p0757b29', CBETA.get_linehead('T25n1510a', '0757b29', unified: true)
+    assert_equal 'T05n0220_p0001a01', CBETA.get_linehead('T05n0220a', '0001a01')
+    assert_equal 'T05n0220_p0001a01', CBETA.get_linehead('T05n0220a', '0001a01', unified: true)
+    assert_equal 'HC01n00001_p0001a01', CBETA.get_linehead('HC01n00001', '0001a01')
+  end
+
+  def test_get_work_id_from_linehead
+    assert_equal 'T1510a', CBETA.get_work_id_from_linehead('T25n1510ap0757b29')
+    assert_equal 'T0142a', CBETA.get_work_id_from_linehead('T02n0142a_p0863c17')
+    assert_equal 'HC00001', CBETA.get_work_id_from_linehead('HC01n00001_p0001a01')
+    assert_equal 'HC00001', CBETA.get_work_id_from_file_basename('HC01n00001')
+  end
+
+  def test_linehead_to_xml_file_path
+    assert_equal 'HC/HC01/HC01n00001.xml', CBETA.linehead_to_xml_file_path('HC01n00001_p0001a01')
+    assert_equal 'T/T02/T02n0142a.xml', CBETA.linehead_to_xml_file_path('T02n0142ap0863c17')
+    assert_equal 'T/T02/T02n0142a.xml', CBETA.linehead_to_xml_file_path('T02n0142a_p0863c17')
+  end
+
+  def test_linehead_to_s
+    assert_equal 'T85, no. 2838, p. 1291, a03', CBETA.linehead_to_s('T85n2838_p1291a03')
+    assert_equal 'T02, no. 0142a, p. 0863, c17', CBETA.linehead_to_s('T02n0142ap0863c17')
+    assert_equal 'T02, no. 0142a, p. 0863, c17', CBETA.linehead_to_s('T02n0142a_p0863c17')
+    assert_equal 'HC01, no. 00001, p. 0001, a01', CBETA.linehead_to_s('HC01n00001_p0001a01')
+  end
+
+  def test_hc_canon
+    assert_match(CBETA::CANON_ID, 'HC')
+    assert_match(/\A#{CBETA::BASENAME}\z/, 'HC01n00001')
+    assert_equal 'HC01', CBETA.normalize_vol('HC1')
+    assert_equal 'HC', CBETA.get_canon_from_vol('HC01')
+    assert_equal '海潮音', CBETA::Canon.new.get_canon_attr('HC', 'chinese_name')
+    # SORT_ORDER 已有 26 個藏經，HC 排第 27 個，排序用編號超出 A-Z（'Z'.ord + 1 = '['）
+    assert_equal '[', CBETA.get_sort_order_from_canon_id('HC')
   end
 end
 

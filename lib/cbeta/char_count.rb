@@ -69,9 +69,7 @@ class CBETA::CharCount
   end
   
   def stat_file(fn)
-    @work = File.basename(fn, '.xml')
-    @work.sub!(/^([A-Z])\d{2,3}n(.*)$/, '\1\2')
-    @work = 'T0220' if @work.start_with?('T0220')
+    @work = CBETA.get_work_id_from_file_basename(File.basename(fn, '.xml'))
     unless @result.key? @work
       puts "stat work: #{@work}"
       @result[@work] = 0 

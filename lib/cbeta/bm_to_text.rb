@@ -19,7 +19,7 @@ class CBETA::BMToText
 
   # @param vol [String] 要執行的冊號，例如：T01
   def convert(vol)
-    @corpus = vol[0]
+    @corpus = CBETA.get_canon_from_vol(vol)
     handle_vol(vol)
   end
 
@@ -40,8 +40,9 @@ class CBETA::BMToText
     dirty = false
     char = '(?:\[[^\]]+\]|[^\[\]])'
     File.open(path, 'r').each_line { |line|
-      line.match(/^(\D+\d+n.{5})(.{8})...(.*)$/) {
-        @sutra = $1.chomp('_')
+      # 經號與頁碼之間的底線可有可無（2027.R1 起一律加底線），經號可能是五碼（HC）
+      line.match(/^(#{CBETA::BASENAME})_?(p.{7})...(.*)$/) {
+        @sutra = $1
         lb = $2
         text = $3
         line_head = "#{@sutra}_#{lb}"
